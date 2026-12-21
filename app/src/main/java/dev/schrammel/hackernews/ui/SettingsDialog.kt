@@ -59,6 +59,19 @@ class SettingsDialog(
         container.addView(cacheSizeField)
         container.addView(label("RSS feeds"))
         container.addView(rssFeedsField)
+        container.addView(Button(context).apply {
+            text = "Discover RSS feeds"
+            setOnClickListener {
+                FeedDiscoveryDialog(context) { feedUrl ->
+                    val existingFeeds = rssFeedsField.text.toString().lines()
+                        .map { it.trim() }
+                        .filter { it.isNotEmpty() }
+                    if (feedUrl !in existingFeeds) {
+                        rssFeedsField.setText((existingFeeds + feedUrl).joinToString("\n"))
+                    }
+                }.show()
+            }
+        })
 
         // Theme toggle
         container.addView(label("Theme"))

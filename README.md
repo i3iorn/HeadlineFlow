@@ -7,6 +7,7 @@ An Android news aggregator with a plugin-based source architecture. Hacker News 
 - Clean, modern UI built with native Android Views
 - Hacker News front-page stories and search through the Algolia HN API
 - RSS item parsing through a shared RSS adapter for any number of feeds
+- RSS feed discovery from website URLs with selectable results and Feedsearch attribution
 - Source-neutral news items and pages consumed by the UI
 - Multi-source aggregation with source-qualified read state and per-source error reporting
 - Progressive loading across pages with ListAdapter + DiffUtil
@@ -40,7 +41,7 @@ Hacker News lives in `plugin/hackernews/`; the shared RSS implementation lives i
 
 ### Adding RSS feeds
 
-Open Settings and enter RSS feed URLs in the RSS feeds field, one per line, then save. `NewsModule.defaultSources` creates the Hacker News source plus one RSS source per configured URL. The same RSS plugin adapter services all of those sources. RSS parsing uses bounded SAX input (1 MiB, 100 nesting levels, and 10,000 items) with external entities disabled.
+Open Settings and select **Discover RSS feeds**, enter a website URL, and tap a result to add its feed URL. The discovery dialog uses the Feedsearch API by default (`FeedDiscoveryClient.DEFAULT_ENDPOINT`, configurable in code) and shows the required Feedsearch attribution. You can also enter RSS feed URLs manually, one per line, then save. `NewsModule.defaultSources` creates the Hacker News source plus one RSS source per configured URL. The same RSS plugin adapter services all of those sources. RSS parsing uses bounded SAX input (1 MiB, 100 nesting levels, and 10,000 items) with external entities disabled.
 
 For programmatic configuration, pass a list of `NewsSource` values to `NewsModule.createAggregator`. Use `HackerNewsPlugin.source()` for Hacker News and `RssPlugin.source(id, name, feedUrl)` for each feed.
 
