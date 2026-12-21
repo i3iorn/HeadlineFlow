@@ -1,5 +1,6 @@
 package dev.schrammel.hackernews
 
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -16,8 +17,10 @@ import android.app.Activity
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import dev.schrammel.hackernews.R
-import dev.schrammel.hackernews.api.HnApi
-import dev.schrammel.hackernews.api.Story
+import dev.schrammel.hackernews.news.NewsAggregator
+import dev.schrammel.hackernews.news.NewsItem
+import dev.schrammel.hackernews.news.NewsModule
+import dev.schrammel.hackernews.news.NewsRequest
 import dev.schrammel.hackernews.cache.TopicCache
 import dev.schrammel.hackernews.filter.Field
 import dev.schrammel.hackernews.filter.Filter
@@ -32,9 +35,6 @@ import dev.schrammel.hackernews.ui.FilterEditorDialog
 import dev.schrammel.hackernews.ui.SettingsDialog
 import dev.schrammel.hackernews.ui.StoryAdapter
 import dev.schrammel.hackernews.filter.FilterStorage
-import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
 import java.util.concurrent.Executors
 
 private const val MATCH_PARENT = -1
@@ -62,12 +62,13 @@ class MainActivity : Activity() {
     private lateinit var pageIndicator: TextView
     private lateinit var nextPageBtn: Button
     private lateinit var storyAdapter: StoryAdapter
+    private lateinit var newsAggregator: NewsAggregator
     private val executor = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
     private var isLoading = false
     private var currentPage = 0
     private var totalPages = 1
-    private var currentStories = emptyList<Story>()
+    private var currentStories = emptyList<NewsItem>()
     private val unknownError = "unknown error"
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -80,6 +81,9 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         try {
             prefs = Preferences(this)
+            newsAggregator = NewsModule.createAggregator(
+                sources = NewsModule.defaultSources(prefs.rssFeeds)
+            )
             cache = TopicCache(this, prefs)
             filterStorage = FilterStorage(this)
             filterList = filterStorage.load()
@@ -126,7 +130,7 @@ class MainActivity : Activity() {
             setPadding(16, 12, 16, 8)
         }
         val title = TextView(this).apply {
-            text = "Hacker News"
+            text = "HeadlineFlow"
             textSize = 20f
             setTypeface(null, android.graphics.Typeface.BOLD)
             layoutParams = LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)
@@ -191,8 +195,12 @@ class MainActivity : Activity() {
                 refreshStories()
             },
             onStoryClick = { s ->
-                s.url?.let { url ->
-                    startActivity(Intent(Intent.ACTION_VIEW).apply { data = Uri.parse(url) })
+                s.httpUrl?.let { url ->
+                    try {
+                        startActivity(Intent(Intent.ACTION_VIEW).apply { data = Uri.parse(url) })
+                    } catch (_: ActivityNotFoundException) {
+                        statusView.text = "No app available to open this link"
+                    }
                 }
             }
         )
@@ -234,7 +242,8 @@ class MainActivity : Activity() {
             prefs.cacheDurationMinutes,
             prefs.cacheMaxSize,
             prefs.themeMode,
-            prefs.fontSize
+            prefs.fontSize,
+            prefs.rssFeeds
         )
         SettingsDialog(this, snapshot) { updated ->
             prefs.minPoints = updated.minPoints
@@ -243,6 +252,10 @@ class MainActivity : Activity() {
             prefs.cacheMaxSize = updated.cacheMaxSize
             prefs.themeMode = updated.themeMode
             prefs.fontSize = updated.fontSize
+            prefs.rssFeeds = updated.rssFeeds
+            newsAggregator = NewsModule.createAggregator(
+                sources = NewsModule.defaultSources(prefs.rssFeeds)
+            )
             cache.evict()
             storyAdapter.fontSize = updated.fontSize
             queryInput.textSize = updated.fontSize.toFloat()
@@ -277,16 +290,22 @@ class MainActivity : Activity() {
 
         executor.execute {
             try {
-                val url = if (query.isEmpty()) HnApi.frontPageUrl(page, prefs.pageSize)
-                else HnApi.searchUrl(query, page, prefs.pageSize)
-                val result = HnApi.parse(fetch(url))
+                val result = newsAggregator.fetch(
+                    NewsRequest(query = query, page = page, pageSize = prefs.pageSize)
+                )
                 totalPages = result.totalPages
-                currentStories = result.stories
+                currentStories = result.items
                 cache.evict()
                 main.post {
                     try {
                         publishStories(currentStories)
-                        statusView.text = "${currentStories.size} stories · page ${page + 1} of $totalPages"
+                        statusView.text = buildString {
+                            append("${currentStories.size} stories · page ${page + 1} of $totalPages")
+                            if (result.errors.isNotEmpty()) {
+                                append(" · Errors: ")
+                                append(result.errors.joinToString("; ") { "${it.sourceName}: ${it.message}" })
+                            }
+                        }
                         updatePageBar()
                         updateFilterStatus()
                     } finally {
@@ -321,16 +340,21 @@ class MainActivity : Activity() {
         pageIndicator.text = "Page ${currentPage + 1} of $totalPages"
     }
 
-    private fun publishStories(all: List<Story>) {
+    private fun publishStories(all: List<NewsItem>) {
         val now = System.currentTimeMillis()
-        for (s in all) cache.recordSeen(s.id, now)
+        for (s in all) cache.recordSeen(s, now)
 
         val filtered = all
-            .filter { cache.isRead(it.id) == false }
-            .filter { it.points >= prefs.minPoints }
+            .filter { cache.isRead(it) == false }
+            .filter { it.meetsMinimumPoints(prefs.minPoints) }
             .filter { filterList.matches(it, cache) }
-            .take(prefs.pageSize)
-            .let { if (prefs.sortMode == "POINTS") it.sortedByDescending(Story::points) else it }
+            .let {
+                if (prefs.sortMode == "POINTS") {
+                    it.sortedByDescending { item -> item.points ?: Int.MIN_VALUE }
+                } else {
+                    it
+                }
+            }
 
         main.post {
             try {
@@ -354,22 +378,4 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun fetch(url: String): String {
-        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
-            requestMethod = "GET"
-            connectTimeout = 15000
-            readTimeout = 15000
-            instanceFollowRedirects = true
-        }
-        try {
-            if (conn.responseCode == HttpURLConnection.HTTP_OK) {
-                return conn.inputStream.bufferedReader().use { it.readText() }
-            } else {
-                val errorMsg = conn.errorStream?.bufferedReader()?.use { it.readText() } ?: "HTTP ${conn.responseCode}"
-                throw IOException("HTTP ${conn.responseCode}: $errorMsg")
-            }
-        } finally {
-            conn.disconnect()
-        }
-    }
 }

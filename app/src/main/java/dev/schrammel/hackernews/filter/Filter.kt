@@ -1,39 +1,42 @@
 package dev.schrammel.hackernews.filter
 
-import dev.schrammel.hackernews.api.Story
+import dev.schrammel.hackernews.news.NewsItem
 import java.util.regex.Pattern
 
 interface ReadTracker {
     fun isRead(storyId: String): Boolean
     fun toggleRead(storyId: String): Boolean
+
+    fun isRead(story: NewsItem): Boolean = isRead(story.key)
+    fun toggleRead(story: NewsItem): Boolean = toggleRead(story.key)
 }
 
 sealed class Filter {
-    abstract fun matches(story: Story, readTracker: ReadTracker? = null): Boolean
+    abstract fun matches(story: NewsItem, readTracker: ReadTracker? = null): Boolean
 
     data class Condition(
         val field: Field,
         val operator: Operator,
         val value: String
     ) : Filter() {
-        override fun matches(story: Story, readTracker: ReadTracker?): Boolean {
+        override fun matches(story: NewsItem, readTracker: ReadTracker?): Boolean {
             return when (operator) {
-                Operator.IS_READ -> readTracker?.isRead(story.id) ?: false
-                Operator.IS_NOT_READ -> readTracker?.isRead(story.id) != true
+                Operator.IS_READ -> readTracker?.isRead(story) ?: false
+                Operator.IS_NOT_READ -> readTracker?.isRead(story) != true
                 else -> fieldMatch(story)
             }
         }
 
-        private fun fieldMatch(story: Story): Boolean {
+        private fun fieldMatch(story: NewsItem): Boolean {
             val fieldValue = fieldValue(story)
             return when (operator) {
                 Operator.EQUALS -> fieldValue.equals(value, ignoreCase = true)
                 Operator.CONTAINS -> fieldValue.contains(value, ignoreCase = true)
                 Operator.NOT_CONTAINS -> !fieldValue.contains(value, ignoreCase = true)
-                Operator.GREATER_THAN -> toInt(fieldValue) > toInt(value)
-                Operator.LESS_THAN -> toInt(fieldValue) < toInt(value)
-                Operator.GREATER_EQUAL -> toInt(fieldValue) >= toInt(value)
-                Operator.LESS_EQUAL -> toInt(fieldValue) <= toInt(value)
+                Operator.GREATER_THAN -> numericMatch(fieldValue, value) { left, right -> left > right }
+                Operator.LESS_THAN -> numericMatch(fieldValue, value) { left, right -> left < right }
+                Operator.GREATER_EQUAL -> numericMatch(fieldValue, value) { left, right -> left >= right }
+                Operator.LESS_EQUAL -> numericMatch(fieldValue, value) { left, right -> left <= right }
                 Operator.IS_EMPTY -> fieldValue.isBlank()
                 Operator.IS_NOT_EMPTY -> fieldValue.isNotBlank()
                 Operator.URL_REGEX -> {
@@ -44,15 +47,18 @@ sealed class Filter {
             }
         }
 
-        private fun fieldValue(story: Story): String = when (field) {
+        private fun fieldValue(story: NewsItem): String = when (field) {
             Field.TITLE -> story.title
             Field.AUTHOR -> story.author ?: ""
             Field.URL -> story.url ?: ""
             Field.ID -> story.id
-            Field.POINTS -> story.points.toString()
-            Field.COMMENTS -> story.comments.toString()
+            Field.POINTS -> story.points?.toString() ?: ""
+            Field.COMMENTS -> story.comments?.toString() ?: ""
             Field.CREATED_AT -> story.createdAt ?: ""
         }
+
+        private fun numericMatch(left: String, right: String, predicate: (Int, Int) -> Boolean): Boolean =
+            left.isNotBlank() && predicate(toInt(left), toInt(right))
 
         private fun toInt(s: String): Int = s.toIntOrNull() ?: 0
     }
@@ -61,7 +67,7 @@ sealed class Filter {
         val logic: Logic,
         val children: List<Filter>
     ) : Filter() {
-        override fun matches(story: Story, readTracker: ReadTracker?): Boolean {
+        override fun matches(story: NewsItem, readTracker: ReadTracker?): Boolean {
             val results = children.map { it.matches(story, readTracker) }
             return when (logic) {
                 Logic.AND -> results.all { it }

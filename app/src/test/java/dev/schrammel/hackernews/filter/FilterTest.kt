@@ -235,7 +235,7 @@ class FilterReadTest {
 
     @Test
     fun is_read_matches_read_story() {
-        val tracker = TestReadTracker().apply { mark("1") }
+        val tracker = TestReadTracker().apply { mark(story.key) }
         assertTrue(Filter.Condition(Field.TITLE, Operator.IS_READ, "").matches(story, tracker))
     }
 
@@ -253,13 +253,13 @@ class FilterReadTest {
 
     @Test
     fun is_not_read_does_not_match_read_story() {
-        val tracker = TestReadTracker().apply { mark("1") }
+        val tracker = TestReadTracker().apply { mark(story.key) }
         assertFalse(Filter.Condition(Field.TITLE, Operator.IS_NOT_READ, "").matches(story, tracker))
     }
 
     @Test
     fun read_filter_excludes_read_stories() {
-        val tracker = TestReadTracker().apply { mark("1") }
+        val tracker = TestReadTracker().apply { mark(story.key) }
         val list = FilterList(Logic.AND, mutableListOf(
             Condition(Field.TITLE, Operator.IS_NOT_READ, "")
         ))

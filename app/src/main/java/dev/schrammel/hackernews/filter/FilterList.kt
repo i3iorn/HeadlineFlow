@@ -1,12 +1,12 @@
 package dev.schrammel.hackernews.filter
 
-import dev.schrammel.hackernews.api.Story
+import dev.schrammel.hackernews.news.NewsItem
 
 class FilterList(
     val logic: Logic = Logic.AND,
     private val filters: MutableList<Filter> = mutableListOf()
 ) {
-    fun matches(story: Story, readTracker: ReadTracker? = null): Boolean {
+    fun matches(story: NewsItem, readTracker: ReadTracker? = null): Boolean {
         val results = filters.map { it.matches(story, readTracker) }
         return when (logic) {
             Logic.AND -> results.all { it }

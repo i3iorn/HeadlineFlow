@@ -2,6 +2,7 @@ package dev.schrammel.hackernews.cache
 
 import android.content.Context
 import dev.schrammel.hackernews.filter.ReadTracker
+import dev.schrammel.hackernews.news.NewsItem
 import dev.schrammel.hackernews.prefs.Preferences
 import org.json.JSONObject
 import java.util.concurrent.ConcurrentHashMap
@@ -45,6 +46,18 @@ class TopicCache(
 
     fun recordSeen(storyId: String, now: Long = System.currentTimeMillis()) {
         entries[storyId] = Entry(now, entries[storyId]?.read ?: false)
+        save()
+        evict()
+    }
+
+    /** Migrates a legacy raw-ID read marker when the item is first seen. */
+    fun recordSeen(story: NewsItem, now: Long = System.currentTimeMillis()) {
+        val legacyKey = story.legacyReadKey
+        val read = entries[story.key]?.read
+            ?: legacyKey?.let { entries[it]?.read }
+            ?: false
+        entries[story.key] = Entry(now, read)
+        if (legacyKey != null && legacyKey != story.key) entries.remove(legacyKey)
         save()
         evict()
     }

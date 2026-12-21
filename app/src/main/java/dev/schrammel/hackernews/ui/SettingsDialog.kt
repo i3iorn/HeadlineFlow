@@ -24,7 +24,8 @@ class SettingsDialog(
         val cacheDurationMinutes: Int,
         val cacheMaxSize: Int,
         val themeMode: String,
-        val fontSize: Int
+        val fontSize: Int,
+        val rssFeeds: String = ""
     )
 
     private var isShowing = false
@@ -41,6 +42,13 @@ class SettingsDialog(
         val pageSizeField = editField("Page size", current.pageSize)
         val cacheDurationField = editField("Cache duration (min)", current.cacheDurationMinutes)
         val cacheSizeField = editField("Cache max size", current.cacheMaxSize)
+        val rssFeedsField = EditText(context).apply {
+            setText(current.rssFeeds)
+            hint = "RSS feed URLs (one per line)"
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or
+                android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
+            minLines = 2
+        }
         container.addView(label("Minimum points"))
         container.addView(minPointsField)
         container.addView(label("Page size"))
@@ -49,6 +57,8 @@ class SettingsDialog(
         container.addView(cacheDurationField)
         container.addView(label("Cache max size"))
         container.addView(cacheSizeField)
+        container.addView(label("RSS feeds"))
+        container.addView(rssFeedsField)
 
         // Theme toggle
         container.addView(label("Theme"))
@@ -81,7 +91,7 @@ class SettingsDialog(
 
         val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
         row.addView(Button(context).apply { text = "Cancel"; setOnClickListener { dismiss() } })
-        row.addView(Button(context).apply { text = "OK"; setOnClickListener { save(minPointsField, pageSizeField, cacheDurationField, cacheSizeField, themeBtn, fontSizeBar) } })
+        row.addView(Button(context).apply { text = "OK"; setOnClickListener { save(minPointsField, pageSizeField, cacheDurationField, cacheSizeField, rssFeedsField, themeBtn, fontSizeBar) } })
         container.addView(row)
 
         // View Crash Log button
@@ -110,6 +120,7 @@ class SettingsDialog(
         pageSizeField: EditText,
         cacheDurationField: EditText,
         cacheSizeField: EditText,
+        rssFeedsField: EditText,
         themeBtn: Button,
         fontSizeBar: SeekBar
     ) {
@@ -127,7 +138,17 @@ class SettingsDialog(
         )
         val themeMode = themeBtn.text.toString()
         val fontSize = fontSizeBar.progress + 10
-        onSave(SettingsSnapshot(minPoints, pageSize, cacheDurationMinutes, cacheMaxSize, themeMode, fontSize))
+        onSave(
+            SettingsSnapshot(
+                minPoints,
+                pageSize,
+                cacheDurationMinutes,
+                cacheMaxSize,
+                themeMode,
+                fontSize,
+                rssFeedsField.text.toString()
+            )
+        )
         dismiss()
     }
 

@@ -12,7 +12,7 @@ import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import dev.schrammel.hackernews.R
-import dev.schrammel.hackernews.api.Story
+import dev.schrammel.hackernews.news.NewsItem
 import dev.schrammel.hackernews.cache.TopicCache
 import dev.schrammel.hackernews.filter.ReadTracker
 
@@ -26,19 +26,26 @@ private fun Context.themeColor(attr: Int, default: Int): Int {
     return color
 }
 
+internal fun storyMetadata(item: NewsItem): String = listOfNotNull(
+    item.points?.let { "$it pts" },
+    item.author?.takeIf { it.isNotBlank() },
+    item.comments?.takeIf { it > 0 }?.let { "$it comments" },
+    item.sourceName.takeIf { it.isNotBlank() }
+).joinToString(" · ")
+
 class StoryAdapter(
     private val readTracker: ReadTracker? = null,
     var fontSize: Int = 16,
     private val onReadChanged: ((String, Boolean) -> Unit)? = null,
-    private val onStoryClick: ((Story) -> Unit)? = null
-) : ListAdapter<Story, StoryAdapter.VH>(storyDiff) {
+    private val onStoryClick: ((NewsItem) -> Unit)? = null
+) : ListAdapter<NewsItem, StoryAdapter.VH>(storyDiff) {
 
     companion object {
-        private val storyDiff = object : DiffUtil.ItemCallback<Story>() {
-            override fun areItemsTheSame(oldItem: Story, newItem: Story): Boolean =
-                oldItem.id == newItem.id
+        private val storyDiff = object : DiffUtil.ItemCallback<NewsItem>() {
+            override fun areItemsTheSame(oldItem: NewsItem, newItem: NewsItem): Boolean =
+                oldItem.key == newItem.key
 
-            override fun areContentsTheSame(oldItem: Story, newItem: Story): Boolean =
+            override fun areContentsTheSame(oldItem: NewsItem, newItem: NewsItem): Boolean =
                 oldItem == newItem
         }
     }
@@ -79,17 +86,13 @@ class StoryAdapter(
     override fun onBindViewHolder(holder: VH, position: Int) {
         val s = getItem(position)
         val ctx = holder.itemView.context
-        val isRead = readTracker?.isRead(s.id) == true
+        val isRead = readTracker?.isRead(s) == true
 
         holder.title.text = s.title
         holder.title.textSize = fontSize.toFloat()
         holder.title.setTextColor(ctx.themeColor(R.attr.storyTitleColor, -0x1000000))
 
-        holder.meta.text = buildString {
-            append("${s.points} pts")
-            if (s.author != null) append(" · ${s.author}")
-            if (s.comments > 0) append(" · ${s.comments} comments")
-        }
+        holder.meta.text = storyMetadata(s)
         holder.meta.textSize = (fontSize - 4).coerceAtLeast(8).toFloat()
         holder.meta.setTextColor(ctx.themeColor(R.attr.storyMetaColor, -0x99999A))
 
@@ -101,8 +104,8 @@ class StoryAdapter(
             onStoryClick?.invoke(s)
         }
         holder.readBadge.setOnClickListener {
-            val next = readTracker?.toggleRead(s.id) ?: false
-            onReadChanged?.invoke(s.id, next)
+            val next = readTracker?.toggleRead(s) ?: false
+            onReadChanged?.invoke(s.key, next)
         }
         holder.readBadge.isClickable = true
     }

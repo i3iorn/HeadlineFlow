@@ -21,6 +21,10 @@ class Preferences(context: Context) {
         get() = PreferenceClamp.query(sp.getString(KEY_QUERY, ""))
         set(v) = sp.edit().putString(KEY_QUERY, PreferenceClamp.query(v)).apply()
 
+    var rssFeeds: String
+        get() = sp.getString(KEY_RSS_FEEDS, "") ?: ""
+        set(v) = sp.edit().putString(KEY_RSS_FEEDS, v).apply()
+
     var cacheDurationMinutes: Int
         get() = PreferenceClamp.cacheDurationMinutes(sp.getInt(KEY_CACHE_DURATION, DEFAULT_CACHE_DURATION_MINUTES))
         set(v) = sp.edit().putInt(KEY_CACHE_DURATION, PreferenceClamp.cacheDurationMinutes(v)).apply()
@@ -49,6 +53,7 @@ class Preferences(context: Context) {
         private const val KEY_PAGE_SIZE = "page_size"
         private const val KEY_SORT = "sort_mode"
         private const val KEY_QUERY = "query"
+        private const val KEY_RSS_FEEDS = "rss_feeds"
         private const val KEY_CACHE_DURATION = "cache_duration_minutes"
         private const val KEY_CACHE_MAX_SIZE = "cache_max_size"
         private const val KEY_THEME_MODE = "theme_mode"
