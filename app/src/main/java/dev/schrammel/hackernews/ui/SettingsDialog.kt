@@ -10,6 +10,7 @@ import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
 import dev.schrammel.hackernews.App
+import dev.schrammel.hackernews.R
 import dev.schrammel.hackernews.prefs.PreferenceClamp
 
 class SettingsDialog(
@@ -28,68 +29,68 @@ class SettingsDialog(
         val rssFeeds: String = ""
     )
 
-    private var isShowing = false
-
     override fun onCreate(savedInstanceState: android.os.Bundle?) {
         super.onCreate(savedInstanceState)
         setCanceledOnTouchOutside(true)
+        setTitle("Settings")
         val container = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(32, 24, 32, 24)
-            fitsSystemWindows = true
+            setPadding(Ui.dp(context, 24), Ui.dp(context, 16), Ui.dp(context, 24), Ui.dp(context, 24))
         }
-        val minPointsField = editField("Minimum points", current.minPoints)
-        val pageSizeField = editField("Page size", current.pageSize)
-        val cacheDurationField = editField("Cache duration (min)", current.cacheDurationMinutes)
-        val cacheSizeField = editField("Cache max size", current.cacheMaxSize)
+
+        container.addView(Ui.sectionLabel(context, "Reading"))
+        val minPointsField = editField("0–1000", current.minPoints)
+        val pageSizeField = editField("10–50 stories", current.pageSize)
+        container.addView(label("Minimum points"))
+        container.addView(minPointsField)
+        container.addView(label("Stories per page"))
+        container.addView(pageSizeField)
+
+        container.addView(Ui.sectionLabel(context, "Cache"))
+        val cacheDurationField = editField("Minutes", current.cacheDurationMinutes)
+        val cacheSizeField = editField("Items", current.cacheMaxSize)
+        container.addView(label("Cache duration"))
+        container.addView(cacheDurationField)
+        container.addView(label("Maximum cached items"))
+        container.addView(cacheSizeField)
+
+        container.addView(Ui.sectionLabel(context, "Sources"))
+        container.addView(label("RSS feeds"))
         val rssFeedsField = EditText(context).apply {
             setText(current.rssFeeds)
-            hint = "RSS feed URLs (one per line)"
+            hint = "https://example.com/feed.xml"
             inputType = android.text.InputType.TYPE_CLASS_TEXT or
                 android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
             minLines = 2
         }
-        container.addView(label("Minimum points"))
-        container.addView(minPointsField)
-        container.addView(label("Page size"))
-        container.addView(pageSizeField)
-        container.addView(label("Cache duration (min)"))
-        container.addView(cacheDurationField)
-        container.addView(label("Cache max size"))
-        container.addView(cacheSizeField)
-        container.addView(label("RSS feeds"))
         container.addView(rssFeedsField)
-        container.addView(Button(context).apply {
-            text = "Discover RSS feeds"
-            setOnClickListener {
-                FeedDiscoveryDialog(context) { feedUrl ->
-                    val existingFeeds = rssFeedsField.text.toString().lines()
-                        .map { it.trim() }
-                        .filter { it.isNotEmpty() }
-                    if (feedUrl !in existingFeeds) {
-                        rssFeedsField.setText((existingFeeds + feedUrl).joinToString("\n"))
-                    }
-                }.show()
-            }
+        container.addView(Ui.button(context, "Discover RSS feeds") {
+            FeedDiscoveryDialog(context) { feedUrl ->
+                val existingFeeds = rssFeedsField.text.toString().lines()
+                    .map { it.trim() }
+                    .filter { it.isNotEmpty() }
+                if (feedUrl !in existingFeeds) {
+                    rssFeedsField.setText((existingFeeds + feedUrl).joinToString("\n"))
+                }
+            }.show()
         })
 
-        // Theme toggle
-        container.addView(label("Theme"))
-        val themeBtn = Button(context).apply {
-            text = current.themeMode
-            setOnClickListener {
-                val next = if (current.themeMode == "LIGHT") "DARK" else "LIGHT"
-                text = next
-            }
+        container.addView(Ui.sectionLabel(context, "Appearance"))
+        var selectedTheme = PreferenceClamp.themeMode(current.themeMode)
+        val themeBtn = Ui.button(context, selectedTheme) {}
+        themeBtn.setOnClickListener {
+            selectedTheme = PreferenceClamp.toggleThemeMode(selectedTheme)
+            themeBtn.text = selectedTheme
         }
+        container.addView(label("Theme"))
         container.addView(themeBtn)
 
-        // Font size slider
         val fontSizeLabel = label("Font size (sp): ${current.fontSize}")
         container.addView(fontSizeLabel)
         val fontSizeBar = SeekBar(context).apply {
             max = PreferenceClamp.fontSize(40) - PreferenceClamp.fontSize(10)
             progress = current.fontSize - 10
+            contentDescription = "Font size"
         }
         fontSizeBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
@@ -102,30 +103,44 @@ class SettingsDialog(
         })
         container.addView(fontSizeBar)
 
-        val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
-        row.addView(Button(context).apply { text = "Cancel"; setOnClickListener { dismiss() } })
-        row.addView(Button(context).apply { text = "OK"; setOnClickListener { save(minPointsField, pageSizeField, cacheDurationField, cacheSizeField, rssFeedsField, themeBtn, fontSizeBar) } })
+        val row = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, Ui.dp(context, 12), 0, 0)
+        }
+        row.addView(Ui.button(context, "Cancel") { dismiss() }.themedButtonLayout())
+        row.addView(Ui.button(context, "Save") {
+            save(minPointsField, pageSizeField, cacheDurationField, cacheSizeField, rssFeedsField, themeBtn, fontSizeBar)
+        }.themedButtonLayout())
         container.addView(row)
 
-        // View Crash Log button
-        val crashLogBtn = Button(context).apply {
-            text = "View Crash Log"
-            setOnClickListener { showCrashLog() }
+        container.addView(Ui.sectionLabel(context, "Diagnostics"))
+        container.addView(Ui.button(context, "View crash log") { showCrashLog() })
+
+        val scroll = ScrollView(context).apply {
+            setFillViewport(true)
+            addView(container)
         }
-        container.addView(crashLogBtn)
-
-        setContentView(container)
+        setContentView(
+            scroll,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                (context.resources.displayMetrics.heightPixels * 0.82).toInt()
+            )
+        )
     }
 
-    private fun label(text: String): TextView = TextView(context).apply {
-        this.text = text
-        textSize = 14f
+    private fun Button.themedButtonLayout(): Button = apply {
+        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
     }
 
-    private fun editField(label: String, value: Int): EditText = EditText(context).apply {
+    private fun label(text: String): TextView = Ui.text(context, text, size = 14f, colorAttr = R.attr.storyMetaColor).apply {
+        setPadding(0, Ui.dp(context, 8), 0, Ui.dp(context, 4))
+    }
+
+    private fun editField(hint: String, value: Int): EditText = EditText(context).apply {
         setText(value.toString())
         inputType = android.text.InputType.TYPE_CLASS_NUMBER
-        this.hint = label
+        this.hint = hint
     }
 
     private fun save(
@@ -168,16 +183,14 @@ class SettingsDialog(
     private fun showCrashLog() {
         val log = App.readCrashLog(context)
         val scrollView = ScrollView(context)
-        val textView = TextView(context).apply {
-            text = log ?: "No crash log found."
-            textSize = 13f
-            setPadding(16, 16, 16, 16)
+        val textView = Ui.text(context, log ?: "No crash log found.", size = 13f).apply {
+            setPadding(Ui.dp(context, 16), Ui.dp(context, 16), Ui.dp(context, 16), Ui.dp(context, 16))
         }
         scrollView.addView(textView)
         AlertDialog.Builder(context)
-            .setTitle("Crash Log")
+            .setTitle("Crash log")
             .setView(scrollView)
-            .setPositiveButton("OK") { _, _ -> }
+            .setPositiveButton("Close") { _, _ -> }
             .setCancelable(true)
             .show()
     }

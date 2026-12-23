@@ -19,6 +19,8 @@ object PreferenceClamp {
     fun themeMode(v: String?): String =
         v?.uppercase()?.takeIf { it in setOf("LIGHT", "DARK") } ?: DEFAULT_THEME_MODE
 
+    fun toggleThemeMode(v: String?): String = if (themeMode(v) == "DARK") "LIGHT" else "DARK"
+
     fun fontSize(v: Int): Int = v.coerceIn(10, 32)
 
     const val DEFAULT_THEME_MODE = "LIGHT"

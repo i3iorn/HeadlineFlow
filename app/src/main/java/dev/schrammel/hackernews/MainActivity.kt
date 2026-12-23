@@ -8,9 +8,14 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
+import android.view.View
+import android.view.inputmethod.EditorInfo
+import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.Spinner
 import android.widget.TextView
 import android.app.AlertDialog
 import android.app.Activity
@@ -22,30 +27,18 @@ import dev.schrammel.hackernews.news.NewsItem
 import dev.schrammel.hackernews.news.NewsModule
 import dev.schrammel.hackernews.news.NewsRequest
 import dev.schrammel.hackernews.cache.TopicCache
-import dev.schrammel.hackernews.filter.Field
-import dev.schrammel.hackernews.filter.Filter
-import dev.schrammel.hackernews.filter.Filter.Condition
 import dev.schrammel.hackernews.filter.FilterList
-import dev.schrammel.hackernews.filter.Logic
-import dev.schrammel.hackernews.filter.Operator
 import dev.schrammel.hackernews.prefs.PreferenceClamp
 import dev.schrammel.hackernews.prefs.Preferences
-import dev.schrammel.hackernews.ui.ConditionEditorDialog
 import dev.schrammel.hackernews.ui.FilterEditorDialog
 import dev.schrammel.hackernews.ui.SettingsDialog
 import dev.schrammel.hackernews.ui.StoryAdapter
+import dev.schrammel.hackernews.ui.Ui
 import dev.schrammel.hackernews.filter.FilterStorage
 import java.util.concurrent.Executors
 
 private const val MATCH_PARENT = -1
 private const val WRAP_CONTENT = -2
-
-private fun Context.themeColor(attr: Int, default: Int): Int {
-    val ta = theme.obtainStyledAttributes(intArrayOf(attr))
-    val color = ta.getColor(0, default)
-    ta.recycle()
-    return color
-}
 
 class MainActivity : Activity() {
 
@@ -61,6 +54,8 @@ class MainActivity : Activity() {
     private lateinit var prevPageBtn: Button
     private lateinit var pageIndicator: TextView
     private lateinit var nextPageBtn: Button
+    private lateinit var sortSpinner: Spinner
+    private lateinit var emptyView: TextView
     private lateinit var storyAdapter: StoryAdapter
     private lateinit var newsAggregator: NewsAggregator
     private val executor = Executors.newSingleThreadExecutor()
@@ -122,80 +117,119 @@ class MainActivity : Activity() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             fitsSystemWindows = true
+            setBackgroundColor(Ui.color(this@MainActivity, R.attr.appBackgroundColor, 0xFFF7F8FA.toInt()))
+            setPadding(0, Ui.dp(this@MainActivity, 8), 0, 0)
         }
 
-        // App bar
         val appBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            setPadding(16, 12, 16, 8)
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(Ui.dp(this@MainActivity, 16), Ui.dp(this@MainActivity, 8), Ui.dp(this@MainActivity, 16), Ui.dp(this@MainActivity, 8))
         }
-        val title = TextView(this).apply {
-            text = "HeadlineFlow"
-            textSize = 20f
-            setTypeface(null, android.graphics.Typeface.BOLD)
+        val titleBlock = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
             layoutParams = LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)
         }
-        val filterBtn = Button(this).apply {
-            text = "Filters"
-            setOnClickListener { showFilterEditor() }
-        }
-        val settingsBtn = Button(this).apply {
-            text = "Settings"
-            setOnClickListener { showSettings() }
-        }
-        appBar.addView(title)
-        appBar.addView(filterBtn)
-        appBar.addView(settingsBtn)
+        titleBlock.addView(Ui.text(this, "HeadlineFlow", size = 22f, bold = true))
+        titleBlock.addView(Ui.text(this, "News from your sources", size = 12f, colorAttr = R.attr.storyMetaColor))
+        appBar.addView(titleBlock)
+        appBar.addView(Ui.button(this, "Filters") { showFilterEditor() }.apply {
+            layoutParams = LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply {
+                marginStart = Ui.dp(this@MainActivity, 8)
+            }
+        })
+        appBar.addView(Ui.button(this, "Settings") { showSettings() }.apply {
+            layoutParams = LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply {
+                marginStart = Ui.dp(this@MainActivity, 8)
+            }
+        })
         root.addView(appBar)
 
-        // Search row
         val searchRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            setPadding(16, 8, 16, 8)
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(Ui.dp(this@MainActivity, 16), Ui.dp(this@MainActivity, 8), Ui.dp(this@MainActivity, 16), Ui.dp(this@MainActivity, 8))
         }
         queryInput = EditText(this).apply {
             hint = "Search stories…"
             setText(prefs.query)
             textSize = prefs.fontSize.toFloat()
             layoutParams = LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)
-        }
-        val go = Button(this).apply {
-            text = "Go"
-            setOnClickListener { loadStories() }
+            setSingleLine(true)
+            imeOptions = EditorInfo.IME_ACTION_SEARCH
+            setOnEditorActionListener { _, actionId, _ ->
+                if (actionId == EditorInfo.IME_ACTION_SEARCH) {
+                    loadStories()
+                    true
+                } else {
+                    false
+                }
+            }
         }
         searchRow.addView(queryInput)
-        searchRow.addView(go)
+        searchRow.addView(Ui.button(this, "Search") { loadStories() })
         root.addView(searchRow)
 
-        // Filter status bar
-        filterStatusView = TextView(this).apply {
-            textSize = 12f
-            setPadding(12, 8, 12, 8)
-            setTextColor(themeColor(R.attr.statusTextColor, 0xFF666666.toInt()))
+        val controlsRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(Ui.dp(this@MainActivity, 16), Ui.dp(this@MainActivity, 4), Ui.dp(this@MainActivity, 16), Ui.dp(this@MainActivity, 4))
+        }
+        controlsRow.addView(Ui.text(this, "Sort", size = 14f, colorAttr = R.attr.storyMetaColor))
+        sortSpinner = Spinner(this).apply {
+            val adapter = ArrayAdapter(
+                this@MainActivity,
+                android.R.layout.simple_spinner_item,
+                listOf("Newest", "Top points")
+            )
+            adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+            this.adapter = adapter
+            setSelection(if (prefs.sortMode == "POINTS") 1 else 0)
+            setMinimumHeight(Ui.dp(this@MainActivity, 48))
+            layoutParams = LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)
+            onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+                override fun onItemSelected(parent: android.widget.AdapterView<*>, view: View?, position: Int, id: Long) {
+                    val mode = if (position == 1) "POINTS" else "NEWEST"
+                    if (prefs.sortMode != mode) {
+                        prefs.sortMode = mode
+                        refreshStories()
+                    }
+                }
+
+                override fun onNothingSelected(parent: android.widget.AdapterView<*>) {}
+            }
+        }
+        controlsRow.addView(sortSpinner)
+        controlsRow.addView(Ui.button(this, "Refresh") { loadStories() })
+        root.addView(controlsRow)
+
+        filterStatusView = Ui.text(this, "", size = 12f, colorAttr = R.attr.statusTextColor).apply {
+            setPadding(Ui.dp(this@MainActivity, 16), Ui.dp(this@MainActivity, 8), Ui.dp(this@MainActivity, 16), Ui.dp(this@MainActivity, 4))
         }
         root.addView(filterStatusView)
 
-        // Status text
-        statusView = TextView(this).apply {
-            textSize = prefs.fontSize.toFloat()
-            setPadding(12, 8, 12, 8)
+        statusView = Ui.text(this, "", size = prefs.fontSize.toFloat()).apply {
+            setPadding(Ui.dp(this@MainActivity, 16), Ui.dp(this@MainActivity, 4), Ui.dp(this@MainActivity, 16), Ui.dp(this@MainActivity, 8))
         }
         root.addView(statusView)
 
-        // Story list
+        val listContainer = FrameLayout(this)
         listView = RecyclerView(this).apply {
             layoutManager = LinearLayoutManager(this@MainActivity)
+            clipToPadding = false
+            setPadding(0, 0, 0, Ui.dp(this@MainActivity, 8))
         }
         storyAdapter = StoryAdapter(
             readTracker = cache,
             fontSize = prefs.fontSize,
             onReadChanged = { id, read ->
                 cache.markRead(id, read)
+                storyAdapter.notifyDataSetChanged()
                 updateFilterStatus()
                 refreshStories()
             },
-            onStoryClick = { s ->
-                s.httpUrl?.let { url ->
+            onStoryClick = { story ->
+                story.httpUrl?.let { url ->
                     try {
                         startActivity(Intent(Intent.ACTION_VIEW).apply { data = Uri.parse(url) })
                     } catch (_: ActivityNotFoundException) {
@@ -205,26 +239,26 @@ class MainActivity : Activity() {
             }
         )
         listView.adapter = storyAdapter
-        root.addView(listView, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, 1f))
+        listContainer.addView(listView, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        emptyView = Ui.text(this, "No stories found\nTry a different search or filter.", colorAttr = R.attr.storyMetaColor).apply {
+            gravity = Gravity.CENTER
+            visibility = View.GONE
+            setPadding(Ui.dp(this@MainActivity, 32), Ui.dp(this@MainActivity, 32), Ui.dp(this@MainActivity, 32), Ui.dp(this@MainActivity, 32))
+        }
+        listContainer.addView(emptyView, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        root.addView(listContainer, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
 
-        // Page navigation
         pageBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            setPadding(16, 8, 16, 8)
             gravity = Gravity.CENTER
+            setPadding(Ui.dp(this@MainActivity, 16), Ui.dp(this@MainActivity, 8), Ui.dp(this@MainActivity, 16), Ui.dp(this@MainActivity, 8))
         }
-        prevPageBtn = Button(this).apply {
-            text = "Prev"
-            setOnClickListener { if (currentPage > 0) loadPage(currentPage - 1) }
+        prevPageBtn = Ui.button(this, "Previous") { if (currentPage > 0) loadPage(currentPage - 1) }
+        pageIndicator = Ui.text(this, "", size = 14f, colorAttr = R.attr.storyMetaColor).apply {
+            gravity = Gravity.CENTER
+            setPadding(Ui.dp(this@MainActivity, 8), 0, Ui.dp(this@MainActivity, 8), 0)
         }
-        pageIndicator = TextView(this).apply {
-            textSize = 14f
-            setPadding(8, 0, 8, 0)
-        }
-        nextPageBtn = Button(this).apply {
-            text = "Next"
-            setOnClickListener { if (currentPage < totalPages - 1) loadPage(currentPage + 1) }
-        }
+        nextPageBtn = Ui.button(this, "Next") { if (currentPage < totalPages - 1) loadPage(currentPage + 1) }
         pageBar.addView(prevPageBtn)
         pageBar.addView(pageIndicator)
         pageBar.addView(nextPageBtn)
@@ -286,7 +320,7 @@ class MainActivity : Activity() {
 
         val query = PreferenceClamp.query(queryInput.text.toString())
         prefs.query = query
-        statusView.text = "Loading page ${page + 1}…"
+        statusView.text = "Loading stories…"
 
         executor.execute {
             try {
@@ -300,7 +334,7 @@ class MainActivity : Activity() {
                     try {
                         publishStories(currentStories)
                         statusView.text = buildString {
-                            append("${currentStories.size} stories · page ${page + 1} of $totalPages")
+                            append("${currentStories.size} stories loaded")
                             if (result.errors.isNotEmpty()) {
                                 append(" · Errors: ")
                                 append(result.errors.joinToString("; ") { "${it.sourceName}: ${it.message}" })
@@ -338,6 +372,7 @@ class MainActivity : Activity() {
         prevPageBtn.isEnabled = currentPage > 0
         nextPageBtn.isEnabled = currentPage < totalPages - 1
         pageIndicator.text = "Page ${currentPage + 1} of $totalPages"
+        pageBar.visibility = if (totalPages <= 1) View.GONE else View.VISIBLE
     }
 
     private fun publishStories(all: List<NewsItem>) {
@@ -345,7 +380,6 @@ class MainActivity : Activity() {
         for (s in all) cache.recordSeen(s, now)
 
         val filtered = all
-            .filter { cache.isRead(it) == false }
             .filter { it.meetsMinimumPoints(prefs.minPoints) }
             .filter { filterList.matches(it, cache) }
             .let {
@@ -359,22 +393,27 @@ class MainActivity : Activity() {
         main.post {
             try {
                 storyAdapter.submitList(filtered)
+                val isEmpty = filtered.isEmpty()
+                emptyView.visibility = if (isEmpty) View.VISIBLE else View.GONE
+                listView.visibility = if (isEmpty) View.GONE else View.VISIBLE
+                updateFilterStatus(filtered.size)
             } catch (_: Exception) {
             }
         }
     }
 
-    private fun updateFilterStatus() {
-        val seenCount = cache.entriesSize
+    private fun updateFilterStatus(visibleCount: Int = storyAdapter.itemCount) {
+        val filterCount = filterList.size
         val readCount = cache.readCount
-        val filterDesc = filterList.all.joinToString(", ") { f ->
-            when (f) {
-                is Filter.Condition -> "${f.field.name[0]}${f.operator.name[0]} '${f.value}'"
-                is Filter.Group -> "Group(${f.logic.name[0]})"
-            }
-        }.takeIf { it.isNotEmpty() } ?: "none"
         main.post {
-            filterStatusView.text = "Filters: $filterDesc · Cache: $seenCount seen, $readCount read"
+            filterStatusView.text = buildString {
+                append(
+                    if (filterCount == 0) "No filters" else
+                        "$filterCount active filter${if (filterCount == 1) "" else "s"}"
+                )
+                append(" · $visibleCount shown")
+                if (readCount > 0) append(" · $readCount read")
+            }
         }
     }
 

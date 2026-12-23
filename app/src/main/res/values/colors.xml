@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="primary">#FF6F00</color>
+    <color name="primary_dark">#FF4500</color>
+    <color name="on_primary">#FF17202A</color>
+    <color name="light_background">#FFF7F8FA</color>
+    <color name="light_surface">#FFFFFFFF</color>
+    <color name="light_card">#FFFFFFFF</color>
+    <color name="light_card_pressed">#FFFFE0B2</color>
+    <color name="light_primary_text">#FF17202A</color>
+    <color name="light_secondary_text">#FF52606D</color>
+    <color name="light_stroke">#FFE0E4EA</color>
+    <color name="light_accent">#FF4500</color>
+    <color name="dark_background">#FF101418</color>
+    <color name="dark_surface">#FF1B2027</color>
+    <color name="dark_card">#FF1B2027</color>
+    <color name="dark_card_pressed">#FF3E2C14</color>
+    <color name="dark_primary_text">#FFF5F7FA</color>
+    <color name="dark_secondary_text">#FFB8C0CC</color>
+    <color name="dark_stroke">#FF343A46</color>
+    <color name="dark_accent">#FFFFB74D</color>
+</resources>

@@ -7,11 +7,13 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.view.Gravity
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import dev.schrammel.hackernews.R
 import dev.schrammel.hackernews.plugin.rss.DiscoveredFeed
 import dev.schrammel.hackernews.plugin.rss.FeedDiscoveryClient
 import java.util.concurrent.Executors
@@ -32,26 +34,24 @@ class FeedDiscoveryDialog(
     override fun onCreate(savedInstanceState: android.os.Bundle?) {
         super.onCreate(savedInstanceState)
         setTitle("Discover RSS feeds")
+        setCanceledOnTouchOutside(true)
         val container = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(24, 24, 24, 24)
+            setPadding(Ui.dp(context, 24), Ui.dp(context, 16), Ui.dp(context, 24), Ui.dp(context, 24))
         }
         val websiteInput = EditText(context).apply {
             hint = "Website URL (e.g. https://example.com)"
             inputType = android.text.InputType.TYPE_CLASS_TEXT or
                 android.text.InputType.TYPE_TEXT_VARIATION_URI
             setSingleLine(true)
+            contentDescription = "Website URL"
         }
         container.addView(websiteInput)
-        statusView = TextView(context).apply {
-            text = "Enter a website to discover its feeds."
-            setPadding(0, 12, 0, 12)
+        statusView = Ui.text(context, "Enter a website to discover its feeds.", size = 14f, colorAttr = R.attr.storyMetaColor).apply {
+            setPadding(0, Ui.dp(context, 12), 0, Ui.dp(context, 12))
         }
         container.addView(statusView)
-        searchButton = Button(context).apply {
-            text = "Search"
-            setOnClickListener { search(websiteInput.text.toString()) }
-        }
+        searchButton = Ui.button(context, "Search") { search(websiteInput.text.toString()) }
         container.addView(searchButton)
         resultsContainer = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -59,16 +59,13 @@ class FeedDiscoveryDialog(
         val resultsScroll = ScrollView(context).apply {
             layoutParams = LinearLayout.LayoutParams(
                 MATCH_PARENT,
-                (360 * context.resources.displayMetrics.density).toInt()
+                Ui.dp(context, 360)
             )
             addView(resultsContainer)
         }
         container.addView(resultsScroll)
         container.addView(attributionView())
-        container.addView(Button(context).apply {
-            text = "Close"
-            setOnClickListener { dismiss() }
-        })
+        container.addView(Ui.button(context, "Close") { dismiss() })
         setContentView(container)
     }
 
@@ -105,22 +102,26 @@ class FeedDiscoveryDialog(
             "${feeds.size} feeds found. Tap one to add it."
         }
         for (feed in feeds) {
-            resultsContainer.addView(Button(context).apply {
-                text = "${feed.title}\n${feed.url}"
-                setOnClickListener {
-                    onFeedSelected(feed.url)
-                    dismiss()
-                }
+            resultsContainer.addView(Ui.button(context, "${feed.title}\n${feed.url}") {
+                onFeedSelected(feed.url)
+                dismiss()
+            }.apply {
+                gravity = Gravity.START
+                setPadding(Ui.dp(context, 12), Ui.dp(context, 8), Ui.dp(context, 12), Ui.dp(context, 8))
             })
         }
         searchButton.isEnabled = true
     }
 
-    private fun attributionView(): TextView = TextView(context).apply {
-        text = "powered by Feedsearch"
-        setTextColor(0xFF1565C0.toInt())
-        setPadding(0, 12, 0, 12)
+    private fun attributionView(): TextView = Ui.text(
+        context,
+        "powered by Feedsearch",
+        size = 12f,
+        colorAttr = R.attr.accentColor
+    ).apply {
+        setPadding(0, Ui.dp(context, 12), 0, Ui.dp(context, 12))
         isClickable = true
+        contentDescription = "Feedsearch attribution"
         setOnClickListener {
             try {
                 context.startActivity(

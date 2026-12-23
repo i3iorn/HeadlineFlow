@@ -5,4 +5,13 @@
     <attr name="statusTextColor" format="color" />
     <attr name="readBadgeBgColor" format="color" />
     <attr name="readBadgeTextColor" format="color" />
+    <attr name="appBackgroundColor" format="color" />
+    <attr name="primaryTextColor" format="color" />
+    <attr name="accentColor" format="color" />
+    <attr name="buttonTextColor" format="color" />
+    <attr name="storyCardColor" format="color" />
+    <attr name="storyCardPressedColor" format="color" />
+    <attr name="storyCardStrokeColor" format="color" />
+    <attr name="sourceBadgeColor" format="color" />
+    <attr name="sourceBadgeTextColor" format="color" />
 </resources>
