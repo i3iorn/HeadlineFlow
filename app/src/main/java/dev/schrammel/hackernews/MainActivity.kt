@@ -156,6 +156,7 @@ class MainActivity : Activity() {
         }
         queryInput = EditText(this).apply {
             hint = "Search stories…"
+            contentDescription = "Search stories"
             setText(prefs.query)
             textSize = prefs.fontSize.toFloat()
             layoutParams = LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)
@@ -171,7 +172,11 @@ class MainActivity : Activity() {
             }
         }
         searchRow.addView(queryInput)
-        searchRow.addView(Ui.button(this, "Search") { loadStories() })
+        searchRow.addView(Ui.button(this, "Search") { loadStories() }.apply {
+            layoutParams = LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply {
+                marginStart = Ui.dp(this@MainActivity, 8)
+            }
+        })
         root.addView(searchRow)
 
         val controlsRow = LinearLayout(this).apply {
@@ -190,6 +195,7 @@ class MainActivity : Activity() {
             this.adapter = adapter
             setSelection(if (prefs.sortMode == "POINTS") 1 else 0)
             setMinimumHeight(Ui.dp(this@MainActivity, 48))
+            contentDescription = "Sort stories"
             layoutParams = LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)
             onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
                 override fun onItemSelected(parent: android.widget.AdapterView<*>, view: View?, position: Int, id: Long) {
@@ -204,7 +210,11 @@ class MainActivity : Activity() {
             }
         }
         controlsRow.addView(sortSpinner)
-        controlsRow.addView(Ui.button(this, "Refresh") { loadStories(refresh = true) })
+        controlsRow.addView(Ui.button(this, "Refresh") { loadStories(refresh = true) }.apply {
+            layoutParams = LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply {
+                marginStart = Ui.dp(this@MainActivity, 8)
+            }
+        })
         root.addView(controlsRow)
 
         filterStatusView = Ui.text(this, "", size = 12f, colorAttr = R.attr.statusTextColor).apply {

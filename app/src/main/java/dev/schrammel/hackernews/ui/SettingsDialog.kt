@@ -62,6 +62,7 @@ class SettingsDialog(
             inputType = android.text.InputType.TYPE_CLASS_TEXT or
                 android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
             minLines = 2
+            contentDescription = "RSS feed URLs, one per line"
         }
         container.addView(rssFeedsField)
         container.addView(Ui.button(context, "Discover RSS feeds") {
@@ -77,10 +78,10 @@ class SettingsDialog(
 
         container.addView(Ui.sectionLabel(context, "Appearance"))
         var selectedTheme = PreferenceClamp.themeMode(current.themeMode)
-        val themeBtn = Ui.button(context, selectedTheme) {}
+        val themeBtn = Ui.button(context, themeLabel(selectedTheme)) {}
         themeBtn.setOnClickListener {
             selectedTheme = PreferenceClamp.toggleThemeMode(selectedTheme)
-            themeBtn.text = selectedTheme
+            themeBtn.text = themeLabel(selectedTheme)
         }
         container.addView(label("Theme"))
         container.addView(themeBtn)
@@ -109,8 +110,8 @@ class SettingsDialog(
         }
         row.addView(Ui.button(context, "Cancel") { dismiss() }.themedButtonLayout())
         row.addView(Ui.button(context, "Save") {
-            save(minPointsField, pageSizeField, cacheDurationField, cacheSizeField, rssFeedsField, themeBtn, fontSizeBar)
-        }.themedButtonLayout())
+            save(minPointsField, pageSizeField, cacheDurationField, cacheSizeField, rssFeedsField, selectedTheme, fontSizeBar)
+        }.themedButtonLayout(marginStart = Ui.dp(context, 8)))
         container.addView(row)
 
         container.addView(Ui.sectionLabel(context, "Diagnostics"))
@@ -129,8 +130,10 @@ class SettingsDialog(
         )
     }
 
-    private fun Button.themedButtonLayout(): Button = apply {
-        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+    private fun Button.themedButtonLayout(marginStart: Int = 0): Button = apply {
+        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+            this.marginStart = marginStart
+        }
     }
 
     private fun label(text: String): TextView = Ui.text(context, text, size = 14f, colorAttr = R.attr.storyMetaColor).apply {
@@ -149,22 +152,15 @@ class SettingsDialog(
         cacheDurationField: EditText,
         cacheSizeField: EditText,
         rssFeedsField: EditText,
-        themeBtn: Button,
+        themeMode: String,
         fontSizeBar: SeekBar
     ) {
-        val minPoints = PreferenceClamp.minPoints(
-            minPointsField.text.toString().toIntOrNull() ?: current.minPoints
-        )
-        val pageSize = PreferenceClamp.pageSize(
-            pageSizeField.text.toString().toIntOrNull() ?: current.pageSize
-        )
-        val cacheDurationMinutes = PreferenceClamp.cacheDurationMinutes(
-            cacheDurationField.text.toString().toIntOrNull() ?: current.cacheDurationMinutes
-        )
-        val cacheMaxSize = PreferenceClamp.cacheMaxSize(
-            cacheSizeField.text.toString().toIntOrNull() ?: current.cacheMaxSize
-        )
-        val themeMode = themeBtn.text.toString()
+        val minPoints = readInt(minPointsField) { PreferenceClamp.minPoints(it) } ?: return
+        val pageSize = readInt(pageSizeField) { PreferenceClamp.pageSize(it) } ?: return
+        val cacheDurationMinutes = readInt(cacheDurationField) {
+            PreferenceClamp.cacheDurationMinutes(it)
+        } ?: return
+        val cacheMaxSize = readInt(cacheSizeField) { PreferenceClamp.cacheMaxSize(it) } ?: return
         val fontSize = fontSizeBar.progress + 10
         onSave(
             SettingsSnapshot(
@@ -179,6 +175,18 @@ class SettingsDialog(
         )
         dismiss()
     }
+
+    private fun readInt(field: EditText, clamp: (Int) -> Int): Int? {
+        val value = field.text.toString().trim().toIntOrNull()
+        if (value == null) {
+            field.error = "Enter a whole number"
+            return null
+        }
+        field.error = null
+        return clamp(value)
+    }
+
+    private fun themeLabel(mode: String): String = if (mode == "DARK") "Dark" else "Light"
 
     private fun showCrashLog() {
         val log = App.readCrashLog(context)

@@ -46,7 +46,6 @@ class TopicCache(
 
     fun recordSeen(storyId: String, now: Long = System.currentTimeMillis()) {
         entries[storyId] = Entry(now, entries[storyId]?.read ?: false)
-        save()
         evict()
     }
 
@@ -65,7 +64,6 @@ class TopicCache(
             entries[story.key] = Entry(now, read)
             if (legacyKey != null && legacyKey != story.key) entries.remove(legacyKey)
         }
-        save()
         evict()
     }
 

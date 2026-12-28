@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
+import android.view.View
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -29,6 +30,7 @@ class FeedDiscoveryDialog(
     private val main = Handler(Looper.getMainLooper())
     private lateinit var statusView: TextView
     private lateinit var resultsContainer: LinearLayout
+    private lateinit var resultsScroll: ScrollView
     private lateinit var searchButton: Button
 
     override fun onCreate(savedInstanceState: android.os.Bundle?) {
@@ -56,11 +58,12 @@ class FeedDiscoveryDialog(
         resultsContainer = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
         }
-        val resultsScroll = ScrollView(context).apply {
+        resultsScroll = ScrollView(context).apply {
             layoutParams = LinearLayout.LayoutParams(
                 MATCH_PARENT,
                 Ui.dp(context, 360)
             )
+            visibility = View.GONE
             addView(resultsContainer)
         }
         container.addView(resultsScroll)
@@ -76,6 +79,7 @@ class FeedDiscoveryDialog(
         }
         searchButton.isEnabled = false
         resultsContainer.removeAllViews()
+        resultsScroll.visibility = View.GONE
         statusView.text = "Searching…"
         executor.execute {
             try {
@@ -101,6 +105,7 @@ class FeedDiscoveryDialog(
         } else {
             "${feeds.size} feeds found. Tap one to add it."
         }
+        resultsScroll.visibility = if (feeds.isEmpty()) View.GONE else View.VISIBLE
         for (feed in feeds) {
             resultsContainer.addView(Ui.button(context, "${feed.title}\n${feed.url}") {
                 onFeedSelected(feed.url)

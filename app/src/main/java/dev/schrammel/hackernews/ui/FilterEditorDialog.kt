@@ -75,7 +75,7 @@ class FilterEditorDialog(
         row.addView(Ui.button(context, "Save") {
             onSave(FilterList(logic, filters))
             dismiss()
-        }.weightedButton())
+        }.weightedButton(marginStart = Ui.dp(context, 8)))
         container.addView(row)
 
         val scroll = ScrollView(context).apply {
@@ -162,7 +162,9 @@ class FilterEditorDialog(
         setPadding(Ui.dp(context, 8), Ui.dp(context, 6), Ui.dp(context, 8), Ui.dp(context, 6))
     }
 
-    private fun android.widget.Button.weightedButton() = apply {
-        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+    private fun android.widget.Button.weightedButton(marginStart: Int = 0) = apply {
+        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+            this.marginStart = marginStart
+        }
     }
 }

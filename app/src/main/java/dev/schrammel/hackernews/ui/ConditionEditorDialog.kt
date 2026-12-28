@@ -65,7 +65,7 @@ class ConditionEditorDialog(
                 ))
                 dismiss()
             }
-        }.weightedButton())
+        }.weightedButton(marginStart = Ui.dp(context, 8)))
         container.addView(row)
 
         setContentView(container)
@@ -91,7 +91,9 @@ class ConditionEditorDialog(
         contentDescription = description
     }
 
-    private fun Button.weightedButton() = apply {
-        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+    private fun Button.weightedButton(marginStart: Int = 0) = apply {
+        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+            this.marginStart = marginStart
+        }
     }
 }
