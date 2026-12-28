@@ -200,7 +200,7 @@ class MainActivity : Activity() {
             }
         }
         controlsRow.addView(sortSpinner)
-        controlsRow.addView(Ui.button(this, "Refresh") { loadStories() })
+        controlsRow.addView(Ui.button(this, "Refresh") { loadStories(refresh = true) })
         root.addView(controlsRow)
 
         filterStatusView = Ui.text(this, "", size = 12f, colorAttr = R.attr.statusTextColor).apply {
@@ -309,7 +309,9 @@ class MainActivity : Activity() {
         }.show()
     }
 
-    private fun loadStories() {
+    private fun loadStories(refresh: Boolean = false) {
+        if (isLoading) return
+        if (refresh) newsAggregator.clearCache()
         loadPage(0)
     }
 

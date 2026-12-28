@@ -11,6 +11,7 @@ import android.widget.TextView
 import dev.schrammel.hackernews.R
 import dev.schrammel.hackernews.filter.Field
 import dev.schrammel.hackernews.filter.Filter
+import dev.schrammel.hackernews.filter.isValidRegex
 import dev.schrammel.hackernews.filter.Operator
 
 class ConditionEditorDialog(
@@ -51,12 +52,19 @@ class ConditionEditorDialog(
         }
         row.addView(Ui.button(context, "Cancel") { dismiss() }.weightedButton())
         row.addView(Ui.button(context, "Save") {
-            onSave(Filter.Condition(
-                field = Field.valueOf(fieldSpinner.selectedItem.toString()),
-                operator = Operator.valueOf(operatorSpinner.selectedItem.toString()),
-                value = valueField.text.toString()
-            ))
-            dismiss()
+            val operator = Operator.valueOf(operatorSpinner.selectedItem.toString())
+            val value = valueField.text.toString()
+            if (operator == Operator.URL_REGEX && !isValidRegex(value)) {
+                valueField.error = "Invalid regular expression"
+            } else {
+                valueField.error = null
+                onSave(Filter.Condition(
+                    field = Field.valueOf(fieldSpinner.selectedItem.toString()),
+                    operator = operator,
+                    value = value
+                ))
+                dismiss()
+            }
         }.weightedButton())
         container.addView(row)
 

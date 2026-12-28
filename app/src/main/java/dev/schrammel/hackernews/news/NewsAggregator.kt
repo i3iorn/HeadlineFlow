@@ -34,6 +34,11 @@ class NewsAggregator(
         }
     }
 
+    @Synchronized
+    fun clearCache() {
+        statesByKey.clear()
+    }
+
     private fun buildPage(states: List<SourceState>, request: NewsRequest): NewsPage {
         val totalItems = states.sumOf { it.totalItems }
         val totalPages = pageCount(totalItems, request.pageSize)

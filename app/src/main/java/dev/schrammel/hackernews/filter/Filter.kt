@@ -2,6 +2,7 @@ package dev.schrammel.hackernews.filter
 
 import dev.schrammel.hackernews.news.NewsItem
 import java.util.regex.Pattern
+import java.util.regex.PatternSyntaxException
 
 interface ReadTracker {
     fun isRead(storyId: String): Boolean
@@ -41,7 +42,11 @@ sealed class Filter {
                 Operator.IS_NOT_EMPTY -> fieldValue.isNotBlank()
                 Operator.URL_REGEX -> {
                     val url = story.url ?: ""
-                    Pattern.matches(value, url)
+                    try {
+                        Pattern.matches(value, url)
+                    } catch (_: PatternSyntaxException) {
+                        false
+                    }
                 }
                 Operator.IS_READ, Operator.IS_NOT_READ -> false
             }
@@ -57,10 +62,11 @@ sealed class Filter {
             Field.CREATED_AT -> story.createdAt ?: ""
         }
 
-        private fun numericMatch(left: String, right: String, predicate: (Int, Int) -> Boolean): Boolean =
-            left.isNotBlank() && predicate(toInt(left), toInt(right))
-
-        private fun toInt(s: String): Int = s.toIntOrNull() ?: 0
+        private fun numericMatch(left: String, right: String, predicate: (Int, Int) -> Boolean): Boolean {
+            val leftNumber = left.toIntOrNull() ?: return false
+            val rightNumber = right.toIntOrNull() ?: return false
+            return predicate(leftNumber, rightNumber)
+        }
     }
 
     data class Group(
