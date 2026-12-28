@@ -31,9 +31,13 @@ class App : Application() {
         super.onCreate()
         lastCrashOnPreviousRun = readPreviousCrash()
         writeAppStartMarker()
-        Thread.setDefaultUncaughtExceptionHandler { _, exc ->
-            logUncaughtException(exc)
-            // Let the system default handler terminate the process afterwards.
+        val previousHandler = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, exc ->
+            try {
+                logUncaughtException(exc)
+            } finally {
+                previousHandler?.uncaughtException(thread, exc)
+            }
         }
     }
 
@@ -64,7 +68,7 @@ class App : Application() {
         try {
             val writer = FileWriter(getCrashLogFile(), true)
             try {
-                writer.append("\n$APP_START_MARKER - $(${formatter.format(Date())})\n")
+                writer.append("\n$APP_START_MARKER - ${formatter.format(Date())}\n")
             } finally {
                 writer.close()
             }

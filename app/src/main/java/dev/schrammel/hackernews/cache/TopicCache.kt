@@ -52,12 +52,19 @@ class TopicCache(
 
     /** Migrates a legacy raw-ID read marker when the item is first seen. */
     fun recordSeen(story: NewsItem, now: Long = System.currentTimeMillis()) {
-        val legacyKey = story.legacyReadKey
-        val read = entries[story.key]?.read
-            ?: legacyKey?.let { entries[it]?.read }
-            ?: false
-        entries[story.key] = Entry(now, read)
-        if (legacyKey != null && legacyKey != story.key) entries.remove(legacyKey)
+        recordSeen(listOf(story), now)
+    }
+
+    /** Records a fetched page with one persistence and eviction pass. */
+    fun recordSeen(stories: List<NewsItem>, now: Long = System.currentTimeMillis()) {
+        for (story in stories) {
+            val legacyKey = story.legacyReadKey
+            val read = entries[story.key]?.read
+                ?: legacyKey?.let { entries[it]?.read }
+                ?: false
+            entries[story.key] = Entry(now, read)
+            if (legacyKey != null && legacyKey != story.key) entries.remove(legacyKey)
+        }
         save()
         evict()
     }

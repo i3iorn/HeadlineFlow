@@ -17,6 +17,7 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.Spinner
 import android.widget.TextView
+import android.widget.Toast
 import android.app.AlertDialog
 import android.app.Activity
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -34,6 +35,7 @@ import dev.schrammel.hackernews.ui.FilterEditorDialog
 import dev.schrammel.hackernews.ui.SettingsDialog
 import dev.schrammel.hackernews.ui.StoryAdapter
 import dev.schrammel.hackernews.ui.Ui
+import dev.schrammel.hackernews.ui.visibleStories
 import dev.schrammel.hackernews.filter.FilterStorage
 import java.util.concurrent.Executors
 
@@ -86,11 +88,13 @@ class MainActivity : Activity() {
             loadStories()
         } catch (e: Exception) {
             main.post {
-                try {
-                    statusView.text = "Error loading stories: ${e.message ?: unknownError}"
-                } finally {
-                    isLoading = false
+                val message = "Error loading stories: ${e.message ?: unknownError}"
+                if (::statusView.isInitialized) {
+                    statusView.text = message
+                } else {
+                    Toast.makeText(this@MainActivity, message, Toast.LENGTH_LONG).show()
                 }
+                isLoading = false
             }
         }
         showPreviousCrashIfAny()
@@ -296,7 +300,6 @@ class MainActivity : Activity() {
             statusView.textSize = updated.fontSize.toFloat()
             storyAdapter.notifyDataSetChanged()
             recreate()
-            loadStories()
         }.show()
     }
 
@@ -362,11 +365,7 @@ class MainActivity : Activity() {
 
     private fun refreshStories() {
         main.post {
-            try {
-                publishStories(currentStories)
-                updateFilterStatus()
-            } catch (_: Exception) {
-            }
+            renderStories(currentStories)
         }
     }
 
@@ -378,30 +377,24 @@ class MainActivity : Activity() {
     }
 
     private fun publishStories(all: List<NewsItem>) {
-        val now = System.currentTimeMillis()
-        for (s in all) cache.recordSeen(s, now)
+        cache.recordSeen(all)
+        renderStories(all)
+    }
 
-        val filtered = all
-            .filter { it.meetsMinimumPoints(prefs.minPoints) }
-            .filter { filterList.matches(it, cache) }
-            .let {
-                if (prefs.sortMode == "POINTS") {
-                    it.sortedByDescending { item -> item.points ?: Int.MIN_VALUE }
-                } else {
-                    it
-                }
-            }
+    private fun renderStories(all: List<NewsItem>) {
+        val filtered = visibleStories(
+            stories = all,
+            minPoints = prefs.minPoints,
+            sortMode = prefs.sortMode,
+            filters = filterList,
+            readTracker = cache
+        )
 
-        main.post {
-            try {
-                storyAdapter.submitList(filtered)
-                val isEmpty = filtered.isEmpty()
-                emptyView.visibility = if (isEmpty) View.VISIBLE else View.GONE
-                listView.visibility = if (isEmpty) View.GONE else View.VISIBLE
-                updateFilterStatus(filtered.size)
-            } catch (_: Exception) {
-            }
-        }
+        storyAdapter.submitList(filtered)
+        val isEmpty = filtered.isEmpty()
+        emptyView.visibility = if (isEmpty) View.VISIBLE else View.GONE
+        listView.visibility = if (isEmpty) View.GONE else View.VISIBLE
+        updateFilterStatus(filtered.size)
     }
 
     private fun updateFilterStatus(visibleCount: Int = storyAdapter.itemCount) {
